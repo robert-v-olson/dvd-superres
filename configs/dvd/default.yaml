@@ -1,0 +1,18 @@
+# DVD reader configuration
+# DVD drive path - auto-detect if null
+drive_path: "D:" # e.g., 'D:' on Windows, '/dev/dvd' on Linux
+
+# VLC options for handling encrypted DVDs
+vlc:
+  verbose: 0
+  no_video_title_show: true
+
+# Capture settings
+capture:
+  width: 720  # DVD resolution
+  height: 480  # NTSC (use 576 for PAL)
+  fps: 29.97  # NTSC (use 25 for PAL)
+
+# Start position
+start_time: 0  # seconds
+title: 1  # DVD title to play
