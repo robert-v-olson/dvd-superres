@@ -95,6 +95,7 @@ class SuperResolution:
         self.scale_factor = config.output.scale_factor
         self.model_type = config.model.type
         self.model_scale = 4  # Model always does 4x, we resize if needed
+        self.batch_size = config.processing.get('batch_size', 4)  # Process multiple frames at once
 
         # Setup device
         if torch.cuda.is_available():
@@ -168,45 +169,60 @@ class SuperResolution:
 
     @torch.inference_mode()
     def upscale_frame(self, frame: np.ndarray) -> np.ndarray:
-        """Upscale a frame using Real-ESRGAN."""
+        """Upscale a single frame using Real-ESRGAN."""
         if frame is None:
             return None
+        results = self.upscale_batch([frame])
+        return results[0] if results else None
+
+    @torch.inference_mode()
+    def upscale_batch(self, frames: list) -> list:
+        """Upscale a batch of frames using Real-ESRGAN."""
+        if not frames:
+            return []
 
         try:
             if self.model is None:
-                return self._bicubic_upscale(frame)
+                return [self._bicubic_upscale(f) for f in frames]
 
-            h, w = frame.shape[:2]
+            h, w = frames[0].shape[:2]
 
-            # BGR to RGB, normalize to [0,1]
-            img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+            # Convert all frames to tensors
+            tensors = []
+            for frame in frames:
+                img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+                img = torch.from_numpy(img).permute(2, 0, 1)
+                tensors.append(img)
 
-            # To tensor NCHW
-            img = torch.from_numpy(img).permute(2, 0, 1).unsqueeze(0)
-            img = img.to(self.device)
+            # Stack into batch NCHW
+            batch = torch.stack(tensors).to(self.device)
 
             # Half precision on GPU
             if self.device.type == 'cuda':
-                img = img.half()
+                batch = batch.half()
 
             # Inference (always 4x)
-            output = self.model(img)
+            output = self.model(batch)
 
-            # To numpy BGR
-            output = output.squeeze(0).permute(1, 2, 0).float().clamp(0, 1).cpu().numpy()
-            output = (output * 255).astype(np.uint8)
-            output = cv2.cvtColor(output, cv2.COLOR_RGB2BGR)
+            # Convert back to numpy BGR
+            results = []
+            for i in range(output.shape[0]):
+                out = output[i].permute(1, 2, 0).float().clamp(0, 1).cpu().numpy()
+                out = (out * 255).astype(np.uint8)
+                out = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
 
-            # Resize if scale_factor != 4
-            if self.scale_factor != 4:
-                target_h, target_w = h * self.scale_factor, w * self.scale_factor
-                output = cv2.resize(output, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4)
+                # Resize if scale_factor != 4
+                if self.scale_factor != 4:
+                    target_h, target_w = h * self.scale_factor, w * self.scale_factor
+                    out = cv2.resize(out, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4)
 
-            return output
+                results.append(out)
+
+            return results
 
         except Exception as e:
-            logger.error(f"Real-ESRGAN failed: {e}")
-            return self._bicubic_upscale(frame)
+            logger.error(f"Real-ESRGAN batch failed: {e}")
+            return [self._bicubic_upscale(f) for f in frames]
 
     def _bicubic_upscale(self, frame: np.ndarray) -> np.ndarray:
         """Fallback bicubic upscaling."""

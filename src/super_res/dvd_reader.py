@@ -132,6 +132,14 @@ class DVDReader:
             return self.player.get_state() in (vlc.State.Playing, vlc.State.Paused, vlc.State.Buffering)
         return False
 
+    def get_duration(self) -> float:
+        """Get duration of current title in seconds."""
+        if self.player:
+            duration_ms = self.player.get_length()
+            if duration_ms > 0:
+                return duration_ms / 1000.0
+        return None
+
     def stop(self):
         """Stop playback."""
         if self.player:

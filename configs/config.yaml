@@ -12,9 +12,20 @@ app:
 
 processing:
   enable_super_res: true  # Set to false to see raw DVD output
+  batch_size: 8  # Process multiple frames at once (uses more VRAM but faster)
+  buffer_size: 90  # Frames to buffer ahead (3 seconds at 30fps)
 
 output:
   scale_factor: 2  # 2x is faster, 4x is higher quality
   format: mp4
   codec: mp4v
   quality: 95
+
+# Save mode settings (use with save=true)
+save:
+  enabled: false  # Set to true or use save=true on command line
+  include_audio: true
+  include_subtitles: false
+  subtitle_track: 0  # Which subtitle track to include
+  audio_track: 0  # Which audio track to include
+  output_name: null  # Custom output filename (auto-generated if null)

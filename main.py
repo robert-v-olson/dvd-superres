@@ -11,7 +11,7 @@ from omegaconf import DictConfig, OmegaConf
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent / 'src'))
 
-from super_res import DVDReader, SuperResolution, FrameProcessor
+from super_res import DVDReader, SuperResolution, FrameProcessor, SaveProcessor
 
 
 def setup_logging(config: DictConfig):
@@ -50,6 +50,9 @@ def main(cfg: DictConfig):
     logger.info("Starting DVD Super Resolution Application")
     logger.info(f"Configuration:\n{OmegaConf.to_yaml(cfg)}")
 
+    # Check if save mode is enabled
+    save_mode = cfg.get('save', {}).get('enabled', False)
+
     try:
         # Initialize components
         logger.info("Initializing DVD reader...")
@@ -58,16 +61,25 @@ def main(cfg: DictConfig):
         logger.info("Initializing super resolution model...")
         super_resolution = SuperResolution(cfg)
 
-        logger.info("Initializing frame processor...")
-        frame_processor = FrameProcessor(dvd_reader, super_resolution, cfg)
+        if save_mode:
+            # Headless save mode with audio/subtitles
+            logger.info("=" * 60)
+            logger.info("SAVE MODE: Processing DVD to file (headless)")
+            logger.info("=" * 60)
 
-        # Start processing
-        logger.info("=" * 60)
-        logger.info("Starting real-time DVD super resolution")
-        logger.info("Press 'q' or ESC to quit")
-        logger.info("=" * 60)
+            save_processor = SaveProcessor(dvd_reader, super_resolution, cfg)
+            save_processor.start()
+        else:
+            # Real-time display mode
+            logger.info("Initializing frame processor...")
+            frame_processor = FrameProcessor(dvd_reader, super_resolution, cfg)
 
-        frame_processor.start()
+            logger.info("=" * 60)
+            logger.info("Starting real-time DVD super resolution")
+            logger.info("Press 'q' or ESC to quit")
+            logger.info("=" * 60)
+
+            frame_processor.start()
 
         logger.info("Processing complete")
 
