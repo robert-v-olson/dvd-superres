@@ -1,9 +1,8 @@
 defaults:
-  - model: fsrcnn
+  - model: fsrcnn_small
   - dvd: default
   - _self_
 
-# Application settings
 app:
   output_dir: outputs
   log_dir: logs
@@ -11,17 +10,11 @@ app:
   save_to_file: false
   fps_target: 30
 
-# Processing settings
 processing:
-  buffer_size: 30
-  num_workers: 8
-  device: cuda  # cuda, cpu, or mps (for Mac)
-  batch_size: 16
   enable_super_res: true  # Set to false to see raw DVD output
 
-# Output settings
 output:
-  scale_factor: 4
+  scale_factor: 2  # 2x is faster, 4x is higher quality
   format: mp4
   codec: mp4v
   quality: 95

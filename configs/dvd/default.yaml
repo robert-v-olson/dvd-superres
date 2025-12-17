@@ -15,4 +15,4 @@ capture:
 
 # Start position
 start_time: 0  # seconds
-title: 1  # DVD title to play
+title: 2  # DVD title to play
