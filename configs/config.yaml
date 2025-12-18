@@ -12,7 +12,7 @@ app:
 
 processing:
   enable_super_res: true  # Set to false to see raw DVD output
-  batch_size: 8  # Process multiple frames at once (uses more VRAM but faster)
+  batch_size: 1  # Process multiple frames at once (uses more VRAM but faster)
   buffer_size: 90  # Frames to buffer ahead (3 seconds at 30fps)
 
 output:

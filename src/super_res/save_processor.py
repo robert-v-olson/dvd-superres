@@ -12,6 +12,7 @@ import re
 import cv2
 from datetime import datetime
 from tqdm import tqdm
+from concurrent.futures import ThreadPoolExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,10 @@ class SaveProcessor:
         # Threading
         self.input_queue = queue.Queue(maxsize=120)
         self.output_queue = queue.Queue(maxsize=120)
+
+        # Thread pool for parallel disk writes (don't block GPU)
+        self.write_executor = ThreadPoolExecutor(max_workers=8)
+        self.pending_writes = []
 
     def _get_output_name(self):
         """Get base output name."""
@@ -137,12 +142,21 @@ class SaveProcessor:
 
         return existing, max_frame
 
+    def _write_frame(self, frame_path, frame_data, frame_num):
+        """Write a single frame to disk (called from thread pool)."""
+        try:
+            cv2.imwrite(frame_path, frame_data)
+            self.output_queue.put(frame_num, timeout=5.0)
+        except Exception as e:
+            logger.error(f"Failed to write frame {frame_num}: {e}")
+
     def _processor_thread(self, frames_dir, start_frame):
         """Thread that processes frames through super resolution and saves to disk."""
-        logger.info(f"Processor thread started (batch_size={self.batch_size})")
+        logger.info(f"Processor thread started (batch_size={self.batch_size}, parallel writes=8)")
         batch = []
         batch_frame_nums = []
         current_frame = start_frame
+        pending_futures = []
 
         while self.running or not self.input_queue.empty():
             try:
@@ -159,12 +173,19 @@ class SaveProcessor:
                     else:
                         output_frames = batch
 
-                    # Save frames to disk and queue for progress tracking
+                    # Submit frames to thread pool for parallel disk writes
                     for i, out_frame in enumerate(output_frames):
                         frame_num = batch_frame_nums[i]
                         frame_path = os.path.join(frames_dir, f"frame_{frame_num:08d}.png")
-                        cv2.imwrite(frame_path, out_frame)
-                        self.output_queue.put(frame_num, timeout=5.0)
+                        # Submit async write - GPU can continue while disk writes happen
+                        future = self.write_executor.submit(
+                            self._write_frame, frame_path, out_frame.copy(), frame_num
+                        )
+                        pending_futures.append(future)
+
+                    # Periodically clean up completed futures to avoid memory buildup
+                    if len(pending_futures) > 100:
+                        pending_futures = [f for f in pending_futures if not f.done()]
 
                     batch = []
                     batch_frame_nums = []
@@ -182,11 +203,18 @@ class SaveProcessor:
             for i, out_frame in enumerate(output_frames):
                 frame_num = batch_frame_nums[i]
                 frame_path = os.path.join(frames_dir, f"frame_{frame_num:08d}.png")
-                cv2.imwrite(frame_path, out_frame)
-                try:
-                    self.output_queue.put(frame_num, timeout=1.0)
-                except queue.Full:
-                    pass
+                future = self.write_executor.submit(
+                    self._write_frame, frame_path, out_frame.copy(), frame_num
+                )
+                pending_futures.append(future)
+
+        # Wait for all pending writes to complete
+        logger.info(f"Waiting for {len(pending_futures)} pending disk writes...")
+        for future in pending_futures:
+            try:
+                future.result(timeout=30)
+            except Exception as e:
+                logger.error(f"Write failed: {e}")
 
         self.output_queue.put(None)
         logger.info("Processor thread ended")
@@ -296,6 +324,9 @@ class SaveProcessor:
             fps_actual = new_frames / elapsed if elapsed > 0 else 0
             logger.info(f"Frame processing complete: {new_frames} new frames in {elapsed:.1f}s ({fps_actual:.1f} fps)")
             logger.info(f"Total frames: {self.frame_count}")
+
+        # Shutdown write executor
+        self.write_executor.shutdown(wait=True)
 
         self.dvd_reader.release()
 
