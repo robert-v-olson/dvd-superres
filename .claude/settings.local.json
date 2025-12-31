@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python:*)",
+      "Bash(pip show:*)",
+      "Bash(pip install:*)",
+      "Bash(/c/Users/rober/miniconda3/python.exe:*)",
+      "Bash(mim install \"mmcv>=2.0.0\")",
+      "Bash(conda activate:*)",
+      "Bash(source:*)",
+      "Bash(where:*)",
+      "Bash(pip uninstall:*)",
+      "Bash(ffprobe:*)"
+    ]
+  }
+}

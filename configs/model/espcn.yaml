@@ -1,4 +1,0 @@
-# ESPCN (Efficient Sub-Pixel CNN) model configuration
-# Good balance of speed and quality
-name: espcn
-type: espcn

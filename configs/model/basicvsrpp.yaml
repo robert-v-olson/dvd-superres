@@ -1,0 +1,12 @@
+# BasicVSR++ model configuration
+# Video super-resolution with native temporal consistency
+name: basicvsrpp
+type: basicvsrpp
+
+# Model variant (see super_resolution.py for options):
+#   basicvsrpp_reds      - General video SR (default, fast)
+#   basicvsrpp_vimeo_bi  - Trained on Vimeo90K with bicubic degradation
+#   basicvsrpp_vimeo_bd  - Trained on Vimeo90K with blur+downsample
+#   basicvsrpp_ntire_vsr - Large model, highest quality (slower, more VRAM)
+#   basicvsrpp_denoise   - For noisy video
+variant: basicvsrpp_ntire_vsr

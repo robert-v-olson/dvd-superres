@@ -1,0 +1,11 @@
+# Real-ESRGAN model configuration
+# Per-frame super-resolution with good temporal stability
+
+name: realesrgan
+type: realesrgan
+
+# Model variant:
+#   realesr-animevideov3  - Video model with better temporal stability (recommended)
+#   realesrgan-x4plus     - General model (highest quality, more flickering)
+#   realesrgan-x4plus-anime - Anime-focused model
+variant: realesr-animevideov3

@@ -1,4 +1,0 @@
-# FSRCNN (Fast Super-Resolution CNN) model configuration
-# Fastest model with good quality - ideal for real-time video
-name: fsrcnn
-type: fsrcnn

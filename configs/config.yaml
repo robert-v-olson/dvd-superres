@@ -1,31 +1,17 @@
 defaults:
-  - model: fsrcnn_small
+  - model: realesrgan
   - dvd: default
   - _self_
 
+input: null  # Input video file (if null, rips from DVD)
+
 app:
-  output_dir: outputs
+  output_dir: E:/movies
   log_dir: logs
-  display_output: true
-  save_to_file: false
-  fps_target: 30
 
 processing:
-  enable_super_res: true  # Set to false to see raw DVD output
-  batch_size: 1  # Process multiple frames at once (uses more VRAM but faster)
-  buffer_size: 90  # Frames to buffer ahead (3 seconds at 30fps)
+  sequence_length: 30  # Frames to process together (longer = better quality, more VRAM)
 
 output:
-  scale_factor: 2  # 2x is faster, 4x is higher quality
-  format: mp4
-  codec: mp4v
-  quality: 95
-
-# Save mode settings (use with save=true)
-save:
-  enabled: false  # Set to true or use save=true on command line
-  include_audio: true
-  include_subtitles: false
-  subtitle_track: 0  # Which subtitle track to include
-  audio_track: 0  # Which audio track to include
-  output_name: null  # Custom output filename (auto-generated if null)
+  scale_factor: 4  # BasicVSR++ native is 4x (can resize to 2x after)
+  name: null  # Output filename (auto-generated if null)

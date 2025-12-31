@@ -1,4 +1,0 @@
-# FSRCNN-small model configuration
-# Smaller/faster variant of FSRCNN for maximum speed
-name: fsrcnn_small
-type: fsrcnn_small

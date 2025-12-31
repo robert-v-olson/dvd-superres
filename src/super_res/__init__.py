@@ -1,8 +1,13 @@
-"""Super Resolution package for real-time DVD upscaling."""
+"""Super Resolution package for DVD upscaling using BasicVSR++."""
 
-from .dvd_reader import DVDReader
 from .super_resolution import SuperResolution
-from .frame_processor import FrameProcessor
-from .save_processor import SaveProcessor
+from .upscale import upscale_video, extract_frames, upscale_frames, frames_to_video, mux_audio_subs
 
-__all__ = ['DVDReader', 'SuperResolution', 'FrameProcessor', 'SaveProcessor']
+__all__ = [
+    'SuperResolution',
+    'upscale_video',
+    'extract_frames',
+    'upscale_frames',
+    'frames_to_video',
+    'mux_audio_subs',
+]
