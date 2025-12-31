@@ -1,6 +1,6 @@
 # DVD configuration
 drive_path: "D:"  # DVD drive letter (e.g., 'D:' on Windows)
-title: 0  # DVD title to rip (0 = auto-detect longest title)
+title: 0q  # DVD title to rip (0 = auto-detect longest title)
 
 # VLC paths (auto-detected if standard install)
 vlc_exe: "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe"
