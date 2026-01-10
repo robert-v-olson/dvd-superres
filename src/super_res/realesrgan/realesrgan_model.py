@@ -218,6 +218,60 @@ class RealESRGANModel:
 
         return output
 
+    @torch.inference_mode()
+    def enhance_batch(self, imgs: list, batch_size: int = 4) -> list:
+        """Enhance multiple images in batches for better GPU utilization.
+
+        Args:
+            imgs: List of input BGR images (H, W, C), uint8
+            batch_size: Number of images to process simultaneously
+
+        Returns:
+            List of enhanced BGR images (H*scale, W*scale, C), uint8
+        """
+        if not imgs:
+            return []
+
+        results = []
+
+        for i in range(0, len(imgs), batch_size):
+            batch_imgs = imgs[i:i + batch_size]
+
+            # Convert batch to tensor
+            tensors = []
+            for img in batch_imgs:
+                t = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+                t = torch.from_numpy(t).permute(2, 0, 1)
+                tensors.append(t)
+
+            batch = torch.stack(tensors, dim=0)  # (B, C, H, W)
+            batch = batch.to(self.device, non_blocking=True)
+
+            if self.half:
+                batch = batch.half()
+
+            # Pre-pad
+            if self.pre_pad > 0:
+                batch = F.pad(batch, (self.pre_pad, self.pre_pad, self.pre_pad, self.pre_pad), mode='reflect')
+
+            # Process batch (no tiling for batched processing)
+            output = self.model(batch)
+
+            # Remove pre-padding
+            if self.pre_pad > 0:
+                output = output[:, :, self.pre_pad * self.scale:-self.pre_pad * self.scale,
+                               self.pre_pad * self.scale:-self.pre_pad * self.scale]
+
+            # Convert back to numpy BGR
+            output = output.float().clamp(0, 1).cpu().numpy()
+
+            for j in range(output.shape[0]):
+                out_img = (output[j].transpose(1, 2, 0) * 255).astype(np.uint8)
+                out_img = cv2.cvtColor(out_img, cv2.COLOR_RGB2BGR)
+                results.append(out_img)
+
+        return results
+
     def _tile_process(self, img: torch.Tensor) -> torch.Tensor:
         """Process image in tiles to save VRAM.
 

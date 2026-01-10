@@ -8,4 +8,4 @@ type: realesrgan
 #   realesr-animevideov3  - Video model with better temporal stability (recommended)
 #   realesrgan-x4plus     - General model (highest quality, more flickering)
 #   realesrgan-x4plus-anime - Anime-focused model
-variant: realesr-animevideov3
+variant: realesrgan-x4plus

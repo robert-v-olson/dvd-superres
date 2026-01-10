@@ -11,6 +11,15 @@ app:
 
 processing:
   sequence_length: 30  # Frames to process together (longer = better quality, more VRAM)
+  batch_size: 4  # Frames to process in parallel for Real-ESRGAN (higher = faster, more VRAM)
+  color_stabilization: true  # Apply flow-guided chroma stabilization in LAB space
+  color_stabilization_ema_alpha: 0.3  # EMA smoothing (0-1). Lower = more smoothing, more stable colors
+  color_stabilization_flow_threshold: 50.0  # Max flow magnitude to trust (pixels). High flow = scene change
+  autocrop: true  # Auto-detect and remove letterbox/pillarbox, snap to standard aspect ratio
+  grain:
+    enabled: true  # Add film grain overlay for cinematic look
+    intensity: 0.4  # Blend opacity (0.0-1.0, lower = subtler grain)
+    # Grain file will be auto-downloaded if not present
 
 output:
   scale_factor: 4  # BasicVSR++ native is 4x (can resize to 2x after)

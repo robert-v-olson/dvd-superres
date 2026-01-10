@@ -76,6 +76,7 @@ class SuperResolution:
         self.scale_factor = config.output.scale_factor
         self.model_type = config.model.get('type', 'realesrgan')
         self.model_variant = config.model.get('variant', 'realesr-animevideov3')
+        self.batch_size = config.processing.get('batch_size', 4)  # For Real-ESRGAN batching
 
         # Setup device
         if torch.cuda.is_available():
@@ -246,31 +247,53 @@ class SuperResolution:
             return [self._bicubic_upscale(f) for f in frames]
 
         if self.backend == 'realesrgan':
-            return self._upscale_realesrgan(frames)
+            return self._upscale_realesrgan(frames, batch_size=self.batch_size)
         elif self.backend == 'basicvsrpp':
             return self._upscale_basicvsrpp(frames)
         else:
             return [self._bicubic_upscale(f) for f in frames]
 
-    def _upscale_realesrgan(self, frames: list) -> list:
-        """Upscale frames using Real-ESRGAN (per-frame)."""
-        results = []
-        for frame in frames:
-            try:
-                out = self.model.enhance(frame)
+    def _upscale_realesrgan(self, frames: list, batch_size: int = 4) -> list:
+        """Upscale frames using Real-ESRGAN with batching.
 
-                # Resize if scale_factor != native_scale
-                if self.scale_factor != self.native_scale:
-                    h, w = frame.shape[:2]
-                    target_h, target_w = h * self.scale_factor, w * self.scale_factor
-                    out = cv2.resize(out, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4)
+        Args:
+            frames: List of BGR frames
+            batch_size: Number of frames to process in parallel (default 4)
 
-                results.append(out)
-            except Exception as e:
-                logger.error(f"Real-ESRGAN failed on frame: {e}")
-                results.append(self._bicubic_upscale(frame))
+        Returns:
+            List of upscaled frames
+        """
+        try:
+            # Use batched processing for better GPU utilization
+            results = self.model.enhance_batch(frames, batch_size=batch_size)
 
-        return results
+            # Resize if scale_factor != native_scale
+            if self.scale_factor != self.native_scale:
+                h, w = frames[0].shape[:2]
+                target_h, target_w = h * self.scale_factor, w * self.scale_factor
+                results = [
+                    cv2.resize(out, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4)
+                    for out in results
+                ]
+
+            return results
+
+        except Exception as e:
+            logger.error(f"Real-ESRGAN batch processing failed: {e}")
+            # Fallback to single-frame processing
+            results = []
+            for frame in frames:
+                try:
+                    out = self.model.enhance(frame)
+                    if self.scale_factor != self.native_scale:
+                        h, w = frame.shape[:2]
+                        target_h, target_w = h * self.scale_factor, w * self.scale_factor
+                        out = cv2.resize(out, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4)
+                    results.append(out)
+                except Exception as e2:
+                    logger.error(f"Real-ESRGAN single frame failed: {e2}")
+                    results.append(self._bicubic_upscale(frame))
+            return results
 
     def _upscale_basicvsrpp(self, frames: list) -> list:
         """Upscale frames using BasicVSR++ (temporal)."""

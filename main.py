@@ -182,7 +182,7 @@ def _rip_with_makemkv(
         "-r",  # Read retry count (helps with scratched discs)
     ]
 
-    for attempt in range(retryq_count):
+    for attempt in range(retry_count):
         logger.info(f"Ripping DVD title {title} with MakeMKV (attempt {attempt + 1}/{retry_count})")
 
         # Clean output dir between attempts
@@ -378,14 +378,46 @@ def main(cfg: DictConfig):
 
     # Get processing settings
     sequence_length = cfg.processing.get('sequence_length', 30)
+    enable_color_stabilization = cfg.processing.get('color_stabilization', True)
+    color_stab_ema_alpha = cfg.processing.get('color_stabilization_ema_alpha', 0.3)
+    color_stab_flow_threshold = cfg.processing.get('color_stabilization_flow_threshold', 50.0)
+    autocrop = cfg.processing.get('autocrop', True)
+
+    # Film grain settings
+    grain_cfg = cfg.processing.get('grain', {})
+    grain_enabled = grain_cfg.get('enabled', False)
+    grain_intensity = grain_cfg.get('intensity', 0.4)
+
+    # Experiment mode: process only a range of frames
+    # Set to None for full video, or (start_frame, end_frame) for testing
+    # 10 seconds at ~30fps = 300 frames
+    EXPERIMENT_MODE = False
+    if EXPERIMENT_MODE:
+        frame_range = (50000, 50000 + 300)  # 10 seconds starting at frame 50000
+        logger.info(f"EXPERIMENT MODE: Processing frames {frame_range[0]} to {frame_range[1]}")
+    else:
+        frame_range = None
 
     # Upscale video
     logger.info(f"Upscaling video ({cfg.output.scale_factor}x)...")
+    if autocrop:
+        logger.info("Auto-crop enabled (will detect and remove letterbox)")
+    if enable_color_stabilization:
+        logger.info(f"Chroma stabilization enabled (EMA alpha: {color_stab_ema_alpha}, flow threshold: {color_stab_flow_threshold})")
+    if grain_enabled:
+        logger.info(f"Film grain enabled (intensity: {grain_intensity})")
     success = upscale_video(
         input_video=input_path,
         output_video=output_path,
         super_res=super_res,
         sequence_length=sequence_length,
+        enable_color_stabilization=enable_color_stabilization,
+        color_stab_ema_alpha=color_stab_ema_alpha,
+        color_stab_flow_threshold=color_stab_flow_threshold,
+        frame_range=frame_range,
+        grain_enabled=grain_enabled,
+        grain_intensity=grain_intensity,
+        autocrop=autocrop,
     )
 
     if success:
