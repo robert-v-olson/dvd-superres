@@ -22,5 +22,5 @@ processing:
     # Grain file will be auto-downloaded if not present
 
 output:
-  scale_factor: 4  # BasicVSR++ native is 4x (can resize to 2x after)
+  scale_factor: 4  # 2x for 1080p output from DVD (480p -> 960p, then resize to 1080p)
   name: null  # Output filename (auto-generated if null)

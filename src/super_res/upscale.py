@@ -871,12 +871,13 @@ def frames_to_video(
             "-stream_loop", "-1",  # Loop grain indefinitely
             "-i", str(grain_path),
         ])
-        # Filter: scale grain to match main video dimensions, then blend
+        # Filter: crop grain to match main video dimensions (assumes grain is >= video size)
         # Use overlay blend mode for film-like grain that affects highlights/shadows differently
+        # Crop from center of grain to preserve grain quality (no scaling artifacts)
         filter_complex = (
             f"[0:v]setpts=PTS-STARTPTS[main];"
-            f"[1:v]scale={frame_width}:{frame_height}:force_original_aspect_ratio=increase,"
-            f"crop={frame_width}:{frame_height},setpts=PTS-STARTPTS[grain];"
+            f"[1:v]crop={frame_width}:{frame_height}:(in_w-{frame_width})/2:(in_h-{frame_height})/2,"
+            f"setpts=PTS-STARTPTS[grain];"
             f"[main][grain]blend=all_mode=overlay:all_opacity={grain_intensity}[out]"
         )
         ffmpeg_cmd.extend(["-filter_complex", filter_complex, "-map", "[out]"])
@@ -1060,23 +1061,23 @@ def upscale_video(
     else:
         dar = _get_display_aspect_ratio(input_video)
 
-    # Determine target resolution based on aspect ratio (4K output)
-    # Use detected aspect ratio to calculate proper 4K dimensions
+    # Determine target resolution based on aspect ratio (1080p output)
+    # Use detected aspect ratio to calculate proper 1080p dimensions
     if detected_aspect:
-        # Calculate 4K dimensions maintaining detected aspect ratio
-        # Height is 2160, width is calculated from aspect ratio
-        target_h = 2160
+        # Calculate 1080p dimensions maintaining detected aspect ratio
+        # Height is 1080, width is calculated from aspect ratio
+        target_h = 1080
         target_w = int(target_h * detected_aspect)
         # Ensure even dimensions
         target_w = target_w - (target_w % 2)
         logger.info(f"Target: {target_w}x{target_h} ({crop_params['aspect_name']})")
     elif dar and dar > 1.5:  # 16:9
-        target_w, target_h = 3840, 2160
-        logger.info(f"Detected 16:9 aspect ratio (DAR={dar:.2f}) -> 3840x2160 (4K)")
+        target_w, target_h = 1920, 1080
+        logger.info(f"Detected 16:9 aspect ratio (DAR={dar:.2f}) -> 1920x1080 (1080p)")
     else:  # 4:3
-        target_w, target_h = 2880, 2160
+        target_w, target_h = 1440, 1080
         dar_str = f"{dar:.2f}" if dar else "unknown"
-        logger.info(f"Detected 4:3 aspect ratio (DAR={dar_str}) -> 2880x2160 (4K)")
+        logger.info(f"Detected 4:3 aspect ratio (DAR={dar_str}) -> 1440x1080 (1080p)")
 
     # Stage 1: Extract frames (with optional letterbox cropping)
     logger.info("=" * 60)
